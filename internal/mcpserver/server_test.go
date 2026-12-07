@@ -153,7 +153,7 @@ func TestHandleAddTxRequiresDescriptionAndAmount(t *testing.T) {
 func TestHandleTagAndApplyRules(t *testing.T) {
 	setupTestDB(t)
 
-	callTool(t, handleTag, map[string]any{"pattern": "Rent", "category": "housing-fixed", "apply": true})
+	callTool(t, handleTag, map[string]any{"pattern": "Rent", "category": "housing-fixed", "apply": true, "confirm": true})
 
 	res := callTool(t, handleList, map[string]any{"category": "housing-fixed"})
 	text := resultText(t, res)

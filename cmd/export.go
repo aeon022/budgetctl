@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/aeon022/budgetctl/internal/config"
@@ -82,7 +83,7 @@ var exportCmd = &cobra.Command{
 
 		w := os.Stdout
 		if output != "" {
-			f, err := os.Create(output)
+			f, err := os.OpenFile(output, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 			if err != nil {
 				return fmt.Errorf("create output file: %w", err)
 			}
@@ -113,7 +114,7 @@ var exportCmd = &cobra.Command{
 					if cat == "" {
 						cat = "(uncategorized)"
 					}
-					_ = cw.Write([]string{cat, fmt.Sprintf("%.2f", ct.Total), fmt.Sprintf("%d", ct.Count)})
+					_ = cw.Write([]string{safeCell(cat), fmt.Sprintf("%.2f", ct.Total), fmt.Sprintf("%d", ct.Count)})
 				}
 				cw.Flush()
 				if output != "" {
@@ -132,7 +133,7 @@ var exportCmd = &cobra.Command{
 			cw := csv.NewWriter(w)
 			_ = cw.Write([]string{"date", "description", "amount", "category", "account"})
 			for _, t := range txs {
-				_ = cw.Write([]string{t.Date, t.Description, t.Amount, t.Category, t.Account})
+				_ = cw.Write([]string{t.Date, safeCell(t.Description), t.Amount, safeCell(t.Category), safeCell(t.Account)})
 			}
 			cw.Flush()
 			if output != "" {
@@ -149,4 +150,13 @@ func init() {
 	exportCmd.Flags().String("format", "csv", "Output format: csv | json")
 	exportCmd.Flags().StringP("output", "o", "", "Output file (default: stdout)")
 	exportCmd.Flags().Bool("summary", false, "Output year totals per category instead of raw transactions")
+}
+
+// safeCell stops spreadsheet formulas: booking texts are written by whoever sent the money.
+func safeCell(s string) string {
+	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
+	if t := strings.TrimLeft(s, " \u00a0\u202f"); t != "" && strings.ContainsRune("=+-@\t|%", rune(t[0])) {
+		return "'" + s
+	}
+	return s
 }

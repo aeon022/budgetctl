@@ -442,7 +442,7 @@ func parseGeorge(r io.Reader, source string) ([]models.Transaction, error) {
 	col := columnIndex(rows[0])
 	dateI, amtI := col("Buchungsdatum"), col("Betrag")
 	if dateI < 0 || amtI < 0 {
-		return nil, fmt.Errorf("could not detect date/amount columns from header: %v", rows[0])
+		return nil, fmt.Errorf("could not detect date/amount columns from the header")
 	}
 	acctI, partnerI, detailI, refI := col("Eigener Kontoname"), col("Partnername"), col("Buchungs-Details"), col("Zahlungsreferenz")
 
@@ -544,7 +544,7 @@ func parseGeneric(r io.Reader, source string) ([]models.Transaction, error) {
 		}
 	}
 	if dateCol < 0 || amtCol < 0 {
-		return nil, fmt.Errorf("could not detect date/amount columns from header: %v", header)
+		return nil, fmt.Errorf("could not detect date/amount columns from the header")
 	}
 
 	var txs []models.Transaction

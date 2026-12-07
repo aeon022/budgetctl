@@ -8,6 +8,7 @@ import (
 
 func TestImportOnlyAcceptsCSVFiles(t *testing.T) {
 	d := t.TempDir()
+	t.Setenv("BUDGETCTL_MCP_DIRS", d)
 	ok := filepath.Join(d, "bank.csv")
 	os.WriteFile(ok, []byte("date;amount\n"), 0o600)
 	bad := filepath.Join(d, "id_rsa")

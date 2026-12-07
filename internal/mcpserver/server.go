@@ -85,13 +85,15 @@ func toolTag() mcp.Tool {
 		mcp.WithDescription("Create a category rule: any transaction description matching the pattern will get the given category. Apply to existing transactions with apply=true."),
 		mcp.WithString("pattern", mcp.Required(), mcp.Description("Substring to match in description (case-insensitive)")),
 		mcp.WithString("category", mcp.Required(), mcp.Description("Category name to assign")),
-		mcp.WithBoolean("apply", mcp.Description("Also apply all rules to existing transactions")),
+		mcp.WithBoolean("apply", mcp.Description("Also apply all rules to existing transactions (overwrites their categories; needs confirm=true)")),
+		mcp.WithBoolean("confirm", mcp.Description("Only after the user approved overwriting categories")),
 	)
 }
 
 func toolApplyRules() mcp.Tool {
 	return mcp.NewTool("apply_category_rules",
-		mcp.WithDescription("Re-apply all saved category rules to all transactions in the database."),
+		mcp.WithDescription("Re-apply all saved category rules to all transactions. Overwrites existing categories, including manual ones."),
+		mcp.WithBoolean("confirm", mcp.Required(), mcp.Description("Must be true. Only after the user approved it.")),
 	)
 }
 
@@ -302,6 +304,9 @@ func handleTag(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult,
 	pattern := req.GetString("pattern", "")
 	category := req.GetString("category", "")
 	apply := req.GetBool("apply", false)
+	if apply && !req.GetBool("confirm", false) {
+		return mcp.NewToolResultError("apply=true overwrites categories: ask the user, then set confirm=true"), nil
+	}
 
 	if pattern == "" || category == "" {
 		return mcp.NewToolResultError("pattern and category are required"), nil
@@ -457,7 +462,10 @@ func handleDetectRecurring(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallT
 	return mcp.NewToolResultText(b.String()), nil
 }
 
-func handleApplyRules(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleApplyRules(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if !req.GetBool("confirm", false) {
+		return mcp.NewToolResultError("this overwrites categories: ask the user, then set confirm=true"), nil
+	}
 	s, err := store.New(config.DBPath(), config.Shared())
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
@@ -477,6 +485,9 @@ func checkImportFile(path string) error {
 	case ".csv", ".tsv", ".txt":
 	default:
 		return fmt.Errorf("refusing to import %q: only .csv, .tsv or .txt files", filepath.Base(path))
+	}
+	if err := inImportDir(path); err != nil {
+		return err
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -524,4 +535,36 @@ func handleBalances(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResu
 		fmt.Fprintf(&b, " — %d account(s) without opening balance not counted", missing)
 	}
 	return mcp.NewToolResultText(b.String()), nil
+}
+
+// inImportDir keeps an agent from reading arbitrary files: bank exports live in
+// the usual download folders. BUDGETCTL_MCP_DIRS (colon-separated) adds more.
+func inImportDir(path string) error {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("cannot read %q", filepath.Base(path))
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	var roots []string
+	for _, r := range []string{"Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"} {
+		roots = append(roots, filepath.Join(home, r))
+	}
+	roots = append(roots, filepath.SplitList(os.Getenv("BUDGETCTL_MCP_DIRS"))...)
+	for _, root := range roots {
+		if !filepath.IsAbs(root) {
+			continue
+		}
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
+		rel, err := filepath.Rel(root, real)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, ".") || strings.Contains(rel, "/.") {
+			continue
+		}
+		return nil
+	}
+	return fmt.Errorf("refusing to import %q: only from Desktop, Documents, Downloads or a cloud folder (more via BUDGETCTL_MCP_DIRS)", filepath.Base(path))
 }
