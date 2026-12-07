@@ -24,6 +24,18 @@ import (
 // Supports N26, ING, DKB, Steiermärkische Sparkasse (George), and generic
 // formats.
 func Import(path string) ([]models.Transaction, error) {
+	txs, err := importRaw(path)
+	// after parsing: the transaction ID is a hash of the row as the bank wrote it
+	for i := range txs {
+		txs[i].Description = stripControl(txs[i].Description)
+		txs[i].Payee = stripControl(txs[i].Payee)
+		txs[i].Account = stripControl(txs[i].Account)
+		txs[i].Category = stripControl(txs[i].Category)
+	}
+	return txs, err
+}
+
+func importRaw(path string) ([]models.Transaction, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -33,7 +45,6 @@ func Import(path string) ([]models.Transaction, error) {
 		return nil, fmt.Errorf("decode %s: %w", filepath.Base(path), err)
 	}
 	source := filepath.Base(path)
-	data = []byte(stripControl(string(data)))
 
 	switch detectFormat(path, data) {
 	case "n26":

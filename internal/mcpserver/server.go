@@ -554,13 +554,17 @@ func inImportDir(path string) error {
 	}
 	roots = append(roots, filepath.SplitList(os.Getenv("BUDGETCTL_MCP_DIRS"))...)
 	for _, root := range roots {
+		if strings.HasPrefix(root, "~/") {
+			root = filepath.Join(home, root[2:])
+		}
 		if !filepath.IsAbs(root) {
 			continue
 		}
 		if r, err := filepath.EvalSymlinks(root); err == nil {
 			root = r
 		}
-		rel, err := filepath.Rel(root, real)
+		// the macOS disk ignores case
+		rel, err := filepath.Rel(strings.ToLower(root), strings.ToLower(real))
 		if err != nil || rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, ".") || strings.Contains(rel, "/.") {
 			continue
 		}
