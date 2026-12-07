@@ -33,6 +33,7 @@ func Import(path string) ([]models.Transaction, error) {
 		return nil, fmt.Errorf("decode %s: %w", filepath.Base(path), err)
 	}
 	source := filepath.Base(path)
+	data = []byte(stripControl(string(data)))
 
 	switch detectFormat(path, data) {
 	case "n26":
