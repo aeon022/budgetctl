@@ -179,7 +179,7 @@ func Run() error {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(loadCmd("", "", ""), tea.RequestWindowSize)
+	return tea.Batch(theme.WatchCmd(), loadCmd("", "", ""), tea.RequestWindowSize)
 }
 
 func (m Model) activeMonth() string {
