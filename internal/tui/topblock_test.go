@@ -262,3 +262,10 @@ func TestDigitJumpUsesTheSameWindowAsTheWidePanel(t *testing.T) {
 		t.Errorf("digit 3 -> cursor %d, want %d (3rd visible row)", got, want)
 	}
 }
+
+func TestUncategorizedCount(t *testing.T) {
+	txs := []models.Transaction{{Category: "Food"}, {}, {Category: ""}, {Category: "Rent"}}
+	if n := uncategorizedCount(txs); n != 2 {
+		t.Fatalf("got %d", n)
+	}
+}

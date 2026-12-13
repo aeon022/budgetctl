@@ -263,7 +263,15 @@ func (m Model) headerContext() string {
 	if m.categoryFilter != "" {
 		parts = append(parts, "category: "+m.categoryFilter)
 	}
-	return styleMuted.Render(strings.Join(parts, " · "))
+	ctx := styleMuted.Render(strings.Join(parts, " · "))
+	if n := uncategorizedCount(m.allTxs); n > 0 {
+		badge := styleCategory.Render(fmt.Sprintf("%d uncategorized", n)) // amber, like the uncategorized cells
+		if ctx != "" && len(parts) > 0 {
+			badge = styleMuted.Render(" · ") + badge
+		}
+		ctx += badge
+	}
+	return ctx
 }
 
 // showAcctCol: several accounts are mixed in one list.
@@ -448,4 +456,15 @@ func columnChart(pts []models.MonthlyPoint, width, height int) ([]string, float6
 		lab.WriteString(padRunes(truncRunes(name, cw), cw))
 	}
 	return append(rows, lab.String()), maxV
+}
+
+// uncategorizedCount counts the month's entries without a category (shown as a badge in the header).
+func uncategorizedCount(txs []models.Transaction) int {
+	n := 0
+	for _, t := range txs {
+		if t.Category == "" {
+			n++
+		}
+	}
+	return n
 }
